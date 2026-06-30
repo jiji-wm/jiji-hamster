@@ -352,15 +352,15 @@
             }
             return blocks;
         }
-        function decomposeBlocks(facts, warn) {
+        function decomposeBlocks(facts) {
             var fs = facts.filter(function (f) { return f.start_time !== "" && f.start_time != null; })
                 .slice().sort(function (a, b) { return a.start_time - b.start_time; });
             var open = {}, all = [];
             for (var i = 0; i < fs.length; i++) {
                 var f = fs[i], start = f.start_time;
                 var end = (f.end_time === "" || f.end_time == null) ? start + (f.delta || 0) : f.end_time;
-                var dayKey = f.date;
-                if (end > dayKey + 86400) { if (warn) warn("skipping cross-midnight segment"); continue; }
+                var dayKey = f.date;                       // hamster day of the fact (authoritative)
+                if (end < start) continue;                 // defensive; hamster facts may span calendar midnight within one hamster day, which is fine
                 var dur = end - start, dayOpen = open[dayKey] || (open[dayKey] = {});
                 var blocks = parseBlocks(f.description);
                 for (var j = 0; j < blocks.length; j++) {
@@ -388,7 +388,7 @@
         function renderBlockView() {
             var host = document.getElementById("block_table");
             if (!host || typeof facts === "undefined") return;
-            var blocks = decomposeBlocks(facts, function (m) { if (global.console) global.console.warn("block view: " + m); });
+            var blocks = decomposeBlocks(facts);
             if (!blocks.length) { host.innerHTML = "<tr><td>(no blocks)</td></tr>"; return; }
             var html = "", curDay = null;
             for (var i = 0; i < blocks.length; i++) {
