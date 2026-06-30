@@ -4,37 +4,31 @@ Description: Per-block span/active breakdown in the HTML report
  continued) and shows each block's span (first start to last end) and active
  (summed segment durations, gaps bracketed). Strict marker-honest grouping per
  day; reads the already-embedded facts array, so no Python change is needed and
- the grand total is untouched. Compatible with the local-jQuery de-vendoring.
-Author: Petr Gajdusek (jiji fork)
-Origin: vendor, https://github.com/jiji-wm/jiji-hamster
-Forwarded: not-needed
-Last-Update: 2026-06-30
-Description: Per-block span/active breakdown in the HTML report
- Add a self-contained (no-jQuery) section to the activity report that
- reconstructs efforts ("blocks") from description markers (`*` new, `..`
- continued) and shows each block's span (first start to last end) and active
- (summed segment durations, gaps bracketed). Strict marker-honest grouping per
- day; reads the already-embedded facts array, so no Python change is needed and
- the grand total is untouched. Compatible with the local-jQuery de-vendoring.
+ the grand total is untouched. Presented as a tab beside the activity log.
 Author: Petr Gajdusek (jiji fork)
 Origin: vendor, https://github.com/jiji-wm/jiji-hamster
 Forwarded: not-needed
 Last-Update: 2026-06-30
 --- a/data/report_template.html
 +++ b/data/report_template.html
-@@ -260,6 +260,11 @@
-                 return false;
-             })
+@@ -255,8 +255,16 @@
  
-+            $("#block_view_link").click(function() {
-+                $("#block_view").toggle();
+ 
+ 
++            // tab-like: opening one detail view collapses the other
+             $("#activity_log_link").click(function() {
+                 $("#activity_log").toggle();
++                $("#block_view").hide();
 +                return false;
 +            })
 +
-             populateFactTable();
++            $("#block_view_link").click(function() {
++                $("#block_view").toggle();
++                $("#activity_log").hide();
+                 return false;
+             })
  
- 
-@@ -325,6 +330,85 @@
+@@ -325,6 +333,85 @@
              }
          }
      </script>
@@ -120,11 +114,19 @@ Last-Update: 2026-06-30
  </head>
  <body>
  
-@@ -414,6 +498,19 @@
-     </table>
+@@ -334,6 +421,8 @@
+     <div id="date_chart"></div>
  
- 
+     <a id="activity_log_link" href="#">Show activity log</a>
++    &nbsp;&middot;&nbsp;
 +    <a id="block_view_link" href="#">Show block breakdown (span / active)</a>
+     <div id="activity_log">
+         <h2>$activity_log_title</h2>
+         <table>
+@@ -374,6 +463,18 @@
+         </table>
+     </div>
+ 
 +    <div id="block_view" style="display:none;">
 +        <h2>By block &middot; span / active</h2>
 +        <p style="color:#999; margin-top:0;">
@@ -138,5 +140,13 @@ Last-Update: 2026-06-30
 +    </div>
 +
  
+ 
+     <table>
+@@ -414,7 +515,6 @@
+     </table>
+ 
+ 
+-
      <p class="template-instructions">
          <a href="file:///$data_dir/report_template.html">$show_template</a>.
+         $template_instructions.

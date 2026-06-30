@@ -255,13 +255,16 @@
 
 
 
+            // tab-like: opening one detail view collapses the other
             $("#activity_log_link").click(function() {
                 $("#activity_log").toggle();
+                $("#block_view").hide();
                 return false;
             })
 
             $("#block_view_link").click(function() {
                 $("#block_view").toggle();
+                $("#activity_log").hide();
                 return false;
             })
 
@@ -418,6 +421,8 @@
     <div id="date_chart"></div>
 
     <a id="activity_log_link" href="#">Show activity log</a>
+    &nbsp;&middot;&nbsp;
+    <a id="block_view_link" href="#">Show block breakdown (span / active)</a>
     <div id="activity_log">
         <h2>$activity_log_title</h2>
         <table>
@@ -458,6 +463,18 @@
         </table>
     </div>
 
+    <div id="block_view" style="display:none;">
+        <h2>By block &middot; span / active</h2>
+        <p style="color:#999; margin-top:0;">
+            Efforts reconstructed from description block markers
+            (<code>*</code>&nbsp;new, <code>..</code>&nbsp;continued), grouped per day.
+            <b>span</b> = first start &rarr; last end; <b>active</b> = summed segment time
+            (gaps bracketed, never counted). Concurrent efforts overlap, so actives may
+            exceed the day total &mdash; the grand total above is unchanged.
+        </p>
+        <table id="block_table"></table>
+    </div>
+
 
 
     <table>
@@ -496,20 +513,6 @@
             </td>
         </tr>
     </table>
-
-
-    <a id="block_view_link" href="#">Show block breakdown (span / active)</a>
-    <div id="block_view" style="display:none;">
-        <h2>By block &middot; span / active</h2>
-        <p style="color:#999; margin-top:0;">
-            Efforts reconstructed from description block markers
-            (<code>*</code>&nbsp;new, <code>..</code>&nbsp;continued), grouped per day.
-            <b>span</b> = first start &rarr; last end; <b>active</b> = summed segment time
-            (gaps bracketed, never counted). Concurrent efforts overlap, so actives may
-            exceed the day total &mdash; the grand total above is unchanged.
-        </p>
-        <table id="block_table"></table>
-    </div>
 
 
     <p class="template-instructions">
