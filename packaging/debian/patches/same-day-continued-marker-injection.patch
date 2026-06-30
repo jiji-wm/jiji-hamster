@@ -1,0 +1,113 @@
+Description: Auto-mark cloned facts continued (..) within the same day
+ When the GUI clones/repeats a fact, prepend the continued marker `..` to each
+ description block's first line, but only when the source fact is from the same
+ day (a new day starts fresh blocks). Bullets, scope headers and blank lines are
+ left untouched. Adds a pure helper module hamster/lib/blocks.py and wires it
+ into the clone path so the hint lands in the edit dialog before save.
+Author: Petr Gajdusek (jiji fork)
+Origin: vendor, https://github.com/jiji-wm/jiji-hamster
+Forwarded: not-needed
+Last-Update: 2026-06-30
+--- a/src/hamster/edit_activity.py
++++ b/src/hamster/edit_activity.py
+@@ -28,6 +28,7 @@
+ """
+ from hamster import widgets
+ from hamster.lib import datetime as dt
++from hamster.lib.blocks import mark_blocks_continued, should_mark_continued
+ from hamster.lib.configuration import Controller, runtime, load_ui_file
+ from hamster.lib.fact import Fact, FactError
+ from hamster.lib.stuff import escape_pango
+@@ -95,6 +96,11 @@
+             base_fact = runtime.storage.get_fact(fact_id)
+             self.fact = base_fact.copy(start_time=dt.datetime.now(),
+                                        end_time=None)
++            # Auto-hint continuation: cloning a fact within the same day carries
++            # its efforts forward, so mark each block's first line `..`. Across a
++            # day boundary the new day starts fresh blocks, so leave it untouched.
++            if should_mark_continued(base_fact.date, self.fact.date):
++                self.fact.description = mark_blocks_continued(self.fact.description)
+         else:
+             self.fact = Fact(start_time=dt.datetime.now())
+ 
+--- /dev/null
++++ b/src/hamster/lib/blocks.py
+@@ -0,0 +1,78 @@
++"""Block markers in a fact description.
++
++A description is a list of *blocks*. Only a block's first line is marked:
++
++  ``*``  -> a new block
++  ``..`` -> a continued block (carried over from a previous fact)
++
++Interior lines -- extension paragraphs, ``-``/bullet lists, scope headers --
++carry no marker and belong to the block above them. A description with no
++marker is a single implicit block whose first line is its first non-blank line.
++Blank lines never open or close a block.
++
++``mark_blocks_continued`` rewrites every block's first line to the continued
++marker; it is an in-place line transform so interior lines and blank lines come
++back byte-identical (round-tripping through a parser would lose blank lines and
++normalize whitespace). stdlib only.
++"""
++
++_CONT = ".."
++
++
++def _is_cont_marker(stripped):
++    """True for the continued marker `..` (incl. `..text`), but not `...` ellipsis.
++
++    The design allows a space-less `..Pimcore`, so we accept any `..` prefix
++    except `...`, which is an ordinary interior line (ellipsis / "see above").
++    """
++    return stripped.startswith("..") and not stripped.startswith("...")
++
++
++def _continued_first_line(line):
++    """Rewrite one block-opening line to the continued (``..``) marker.
++
++    Leading indentation is preserved; an existing ``*`` or ``..`` marker is
++    replaced; an unmarked (implicit) opener gains the marker.
++    """
++    indent = line[:len(line) - len(line.lstrip())]
++    text = line.lstrip()
++    if _is_cont_marker(text):
++        text = text[2:].lstrip()
++    elif text.startswith("*"):
++        text = text[1:].lstrip()
++    return indent + _CONT + (" " + text if text else "")
++
++
++def mark_blocks_continued(description):
++    """Return ``description`` with every block's first line marked continued.
++
++    Bullets, scope headers, extension lines and blank lines are left untouched.
++    Idempotent. Returns falsy input (``""``/``None``) unchanged.
++    """
++    if not description:
++        return description
++    out = []
++    block_open = False
++    for line in description.split("\n"):
++        if not line.strip():
++            out.append(line)  # blank line: verbatim, does not change block state
++            continue
++        stripped = line.lstrip()
++        if stripped.startswith("*") or _is_cont_marker(stripped):
++            out.append(_continued_first_line(line))  # explicit opener
++            block_open = True
++        elif not block_open:
++            out.append(_continued_first_line(line))  # implicit first opener
++            block_open = True
++        else:
++            out.append(line)  # interior line: verbatim
++    return "\n".join(out)
++
++
++def should_mark_continued(source_day, clone_day):
++    """Same-day policy gate: mark continued only when source and clone share a day.
++
++    Across a day boundary a fresh day starts new blocks, so a clone of a
++    previous day's fact is left unmarked.
++    """
++    return source_day == clone_day

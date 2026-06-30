@@ -1,0 +1,131 @@
+Description: Per-block span/active breakdown in the HTML report
+ Add a self-contained (no-jQuery) section to the activity report that
+ reconstructs efforts ("blocks") from description markers (`*` new, `..`
+ continued) and shows each block's span (first start to last end) and active
+ (summed segment durations, gaps bracketed). Strict marker-honest grouping per
+ day; reads the already-embedded facts array, so no Python change is needed and
+ the grand total is untouched. Compatible with the local-jQuery de-vendoring.
+Author: Petr Gajdusek (jiji fork)
+Origin: vendor, https://github.com/jiji-wm/jiji-hamster
+Forwarded: not-needed
+Last-Update: 2026-06-30
+--- a/data/report_template.html
++++ b/data/report_template.html
+@@ -260,6 +260,11 @@
+                 return false;
+             })
+ 
++            $("#block_view_link").click(function() {
++                $("#block_view").toggle();
++                return false;
++            })
++
+             populateFactTable();
+ 
+ 
+@@ -325,6 +330,85 @@
+             }
+         }
+     </script>
++
++    <script type="text/javascript">
++    // ---------- per-block span / active view (self-contained, no jQuery) ----------
++    // Reconstructs efforts ("blocks") from description markers (`*` new, `..` continued)
++    // and reports each block's span (first start -> last end) and active (summed segment
++    // durations, gaps bracketed). Strict marker-honest: `*`/implicit = new, only `..`
++    // continues (matched by first-line text within a day). Reads the embedded `facts`
++    // array. The grand total is never touched. Self-contained so it survives a failed
++    // CDN jQuery load.
++    (function (global) {
++        function parseBlocks(description) {
++            var blocks = [], open = false, lines = (description || "").split("\n");
++            for (var i = 0; i < lines.length; i++) {
++                var raw = lines[i];
++                if (!raw.trim()) continue;                 // blank: never opens/closes
++                var s = raw.replace(/^\s+/, "");
++                if (s.indexOf("..") === 0 && s.indexOf("...") !== 0) { blocks.push({ kind: "cont", first_line: s.slice(2).replace(/^\s+/, "") }); open = true; }
++                else if (s.charAt(0) === "*") { blocks.push({ kind: "new", first_line: s.slice(1).replace(/^\s+/, "") }); open = true; }
++                else if (!open) { blocks.push({ kind: "new", first_line: s }); open = true; }
++            }
++            return blocks;
++        }
++        function decomposeBlocks(facts, warn) {
++            var fs = facts.filter(function (f) { return f.start_time !== "" && f.start_time != null; })
++                .slice().sort(function (a, b) { return a.start_time - b.start_time; });
++            var open = {}, all = [];
++            for (var i = 0; i < fs.length; i++) {
++                var f = fs[i], start = f.start_time;
++                var end = (f.end_time === "" || f.end_time == null) ? start + (f.delta || 0) : f.end_time;
++                var dayKey = f.date;
++                if (end > dayKey + 86400) { if (warn) warn("skipping cross-midnight segment"); continue; }
++                var dur = end - start, dayOpen = open[dayKey] || (open[dayKey] = {});
++                var blocks = parseBlocks(f.description);
++                for (var j = 0; j < blocks.length; j++) {
++                    var b = blocks[j], blk;
++                    if (b.kind === "cont" && dayOpen[b.first_line]) { blk = dayOpen[b.first_line]; }
++                    else {
++                        blk = { day: dayKey, first_line: b.first_line, spanStart: start, spanEnd: end, active: 0, segs: 0 };
++                        all.push(blk); dayOpen[b.first_line] = blk;
++                    }
++                    blk.spanStart = Math.min(blk.spanStart, start);
++                    blk.spanEnd = Math.max(blk.spanEnd, end);
++                    blk.active += dur; blk.segs += 1;
++                }
++            }
++            all.sort(function (a, b) { return (a.day - b.day) || (a.spanStart - b.spanStart); });
++            return all;
++        }
++        // hamster encodes local wall-clock as a UTC epoch, so getUTC* recovers the time.
++        function pad(n) { return (n < 10 ? "0" : "") + n; }
++        function hhmm(s) { var d = new Date(s * 1000); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
++        function activeStr(sec) { var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); if (m === 60) { h += 1; m = 0; } return h + "h " + pad(m) + "m"; }
++        var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
++        function dayStr(s) { var d = new Date(s * 1000); return MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear(); }
++        function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
++        function renderBlockView() {
++            var host = document.getElementById("block_table");
++            if (!host || typeof facts === "undefined") return;
++            var blocks = decomposeBlocks(facts, function (m) { if (global.console) global.console.warn("block view: " + m); });
++            if (!blocks.length) { host.innerHTML = "<tr><td>(no blocks)</td></tr>"; return; }
++            var html = "", curDay = null;
++            for (var i = 0; i < blocks.length; i++) {
++                var b = blocks[i];
++                if (b.day !== curDay) {
++                    curDay = b.day;
++                    html += "<tr><th colspan='4' style='padding-top:12px'>" + esc(dayStr(b.day)) + "</th></tr>";
++                    html += "<tr><th>effort</th><th>span</th><th>active</th><th>n</th></tr>";
++                }
++                html += "<tr><td>" + esc(b.first_line) + "</td><td style='white-space:nowrap'>" +
++                    hhmm(b.spanStart) + "&ndash;" + hhmm(b.spanEnd) + "</td><td style='text-align:right;white-space:nowrap'>" +
++                    activeStr(b.active) + "</td><td style='text-align:right'>" + b.segs + "</td></tr>";
++            }
++            host.innerHTML = html;
++        }
++        global.renderBlockView = renderBlockView;
++        if (document.readyState !== "loading") renderBlockView();
++        else document.addEventListener("DOMContentLoaded", renderBlockView);
++    })(this);
++    </script>
+ </head>
+ <body>
+ 
+@@ -414,6 +498,19 @@
+     </table>
+ 
+ 
++    <a id="block_view_link" href="#">Show block breakdown (span / active)</a>
++    <div id="block_view" style="display:none;">
++        <h2>By block &middot; span / active</h2>
++        <p style="color:#999; margin-top:0;">
++            Efforts reconstructed from description block markers
++            (<code>*</code>&nbsp;new, <code>..</code>&nbsp;continued), grouped per day.
++            <b>span</b> = first start &rarr; last end; <b>active</b> = summed segment time
++            (gaps bracketed, never counted). Concurrent efforts overlap, so actives may
++            exceed the day total &mdash; the grand total above is unchanged.
++        </p>
++        <table id="block_table"></table>
++    </div>
++
+ 
+     <p class="template-instructions">
+         <a href="file:///$data_dir/report_template.html">$show_template</a>.
