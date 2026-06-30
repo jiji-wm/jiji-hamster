@@ -28,6 +28,7 @@ import time
 """
 from hamster import widgets
 from hamster.lib import datetime as dt
+from hamster.lib.blocks import mark_blocks_continued, should_mark_continued
 from hamster.lib.configuration import Controller, runtime, load_ui_file
 from hamster.lib.fact import Fact, FactError
 from hamster.lib.stuff import escape_pango
@@ -95,6 +96,11 @@ class CustomFactController(Controller):
             base_fact = runtime.storage.get_fact(fact_id)
             self.fact = base_fact.copy(start_time=dt.datetime.now(),
                                        end_time=None)
+            # Auto-hint continuation: cloning a fact within the same day carries
+            # its efforts forward, so mark each block's first line `..`. Across a
+            # day boundary the new day starts fresh blocks, so leave it untouched.
+            if should_mark_continued(base_fact.date, self.fact.date):
+                self.fact.description = mark_blocks_continued(self.fact.description)
         else:
             self.fact = Fact(start_time=dt.datetime.now())
 
