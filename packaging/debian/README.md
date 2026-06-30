@@ -38,7 +38,23 @@ series pops/pushes clean; the de-vendored local-jQuery paths survive patch 2).
   the same block view (a filter-aware variant). This bundled-template patch is for fresh
   machines / users without the override.
 
-## Runbook (human-gated build + install)
+## Quick path — `build-deb.sh`
+
+The reproducible part (fetch source → apply our patches → bump changelog → build)
+is automated:
+
+```sh
+packaging/debian/build-deb.sh                # builds the .deb under ~/devel/hamster-debian
+packaging/debian/build-deb.sh --install      # also runs the human-gated install (sudo)
+packaging/debian/build-deb.sh ~/some/workdir # custom build dir
+```
+
+Without `--install` it stops after building and prints the `sudo dpkg -i` / `apt-mark
+hold` / service-restart commands. It runs `sudo apt-get build-dep` only if build-deps
+are missing. Re-running is idempotent (reuses the extracted tree). The manual steps it
+encodes are below.
+
+## Runbook (manual equivalent — human-gated build + install)
 
 The build/install/hold step modifies the system, so run it yourself:
 
