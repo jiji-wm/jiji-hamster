@@ -1,5 +1,23 @@
 # Hamster - The Gnome Time Tracker
 
+> **This is the jiji ecosystem's fork of
+> [projecthamster/hamster](https://github.com/projecthamster/hamster).**
+> On top of upstream it adds:
+>
+> - **Automatic `..` continuation markers** — facts resumed or cloned within
+>   the same day are auto-marked as continuations of the earlier block
+>   (`src/hamster/lib/blocks.py`).
+> - **Per-block span/active-time breakdown** — the totals/report view gains a
+>   block-breakdown panel showing each block's wall-clock span vs. active time.
+> - **Debian quilt-patch packaging** — the additions are also shipped as quilt
+>   patches applicable to Debian's `hamster-time-tracker` package; see
+>   [`packaging/debian/README.md`](packaging/debian/README.md).
+>
+> The fork tracks upstream via periodic rebases. Its D-Bus API
+> (`org.gnome.Hamster`) is unchanged — that is how the sibling
+> [jiji-hamster-bridge](https://github.com/jiji-wm/jiji-hamster-bridge) daemon
+> drives it. Everything below is upstream's README.
+
 Hamster is time tracking for individuals. It helps you to keep track of how
 much time you have spent during the day on activities you choose to track.
 

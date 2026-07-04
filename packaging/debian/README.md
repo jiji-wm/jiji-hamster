@@ -33,10 +33,10 @@ series pops/pushes clean; the de-vendored local-jQuery paths survive patch 2).
   `<script>` is self-contained (no jQuery) and added at the head/body, away from those
   lines, so it applies cleanly on the de-vendored template and the de-vendoring is
   preserved.
-- **Same surface as the user's custom report.** The interactive override template
-  (`~/.local/share/hamster/report_template.html`, symlinked into the work2 repo) carries
-  the same block view (a filter-aware variant). This bundled-template patch is for fresh
-  machines / users without the override.
+- **Same surface as a user's custom report.** An interactive override template
+  (`~/.local/share/hamster/report_template.html`) can carry the same block view (a
+  filter-aware variant). This bundled-template patch is for fresh machines / users
+  without such an override.
 
 ## Quick path — `build-deb.sh`
 
@@ -86,10 +86,6 @@ sudo apt-mark hold hamster-time-tracker
 # 6. Restart the D-Bus service (or log out/in) so the running service reloads
 pkill -f hamster-service || true
 ```
-
-A pre-bumped `debian/changelog` and the applied series already exist in the throwaway tree
-at `~/devel/hamster-debian/hamster-time-tracker-3.0.3` from the derivation session; steps
-2–3 there are already done if that tree is still present.
 
 ### Fallback (waf, no Debian package)
 
